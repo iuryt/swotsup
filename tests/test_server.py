@@ -1207,5 +1207,5 @@ def test_region_code_opens_the_server_s_store(client, monkeypatch):
 
 
 def test_the_page_can_say_someone_is_there(client):
-    """The page's sign of use (deploy/in_use.txt counts it): /api/alive answers, or the page's posts would be 404s."""
-    assert client.post("/api/alive").status_code == 204
+    """The page's sign of use (deploy/in_use.txt counts it): /api/alive answers, or the page's requests would be 404s."""
+    assert client.get("/api/alive").status_code == 204
