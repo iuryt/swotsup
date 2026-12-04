@@ -5,9 +5,16 @@ shows a page that waits for it (polling ?status) and then opens it. slurm/ec2.sh
 With a domain (`slurm/ec2.sh domain`: CloudFront in front of the instance, failing over to this function when the
 instance does not answer), FRONT is the domain's address: the function URL sends visits there, and what comes
 through CloudFront (its header X-Swot-Front) gets the waiting page, which polls /api/info at the same address and
-reloads when the instance answers, so the address people see never changes."""
+reloads when the instance answers, so the address people see never changes.
+
+Only people start the instance (#132): a visit gets the waiting page and nothing else, and its script asks for the
+start (?wake=1) once it has been on screen for a few seconds, from a browser that does not say it is a bot. Crawlers,
+link previews, uptime checks and scanners (which do not run scripts, or leave at once) get the page or a 503 and the
+instance stays stopped. Every call is printed (path, whether it started the instance, the browser's name; never the
+address) to the function's CloudWatch log, to see how often that happens."""
 import json
 import os
+import re
 import urllib.request
 
 import boto3
@@ -37,14 +44,16 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 </main><script>
   const t0 = Date.now(), front = FRONT_PAGE;
   async function poll() {
+    // asks for the start only while on screen and not driven by a script (a tab opened in the background waits)
+    const wake = document.visibilityState === "visible" && !navigator.webdriver ? "wake=1" : "";
     try {
       let s;
       if (front) {  // the same address: the instance answers it once up, this function (503) until then
-        const r = await fetch("/api/info", { cache: "no-store" });
+        const r = await fetch("/api/info?" + wake, { cache: "no-store" });
         if (r.ok) return location.reload();
         s = await r.json();
       } else {
-        s = await (await fetch("?status=1", { cache: "no-store" })).json();
+        s = await (await fetch("?status=1&" + wake, { cache: "no-store" })).json();
         if (s.ready) return location.replace(s.url + location.hash);  // a shared link's view comes along
       }
       const sec = Math.round((Date.now() - t0) / 1000);
@@ -53,7 +62,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     } catch (e) {}
     setTimeout(poll, 4000);
   }
-  poll();
+  setTimeout(poll, 3000);
 </script></body></html>"""
 
 
@@ -65,23 +74,38 @@ def ready():
         return False
 
 
-def wake():
-    """Start the instance if it is stopped (one stopping is started by a later poll); its state."""
+# what says it is not a person (Googlebot and other crawlers run scripts), or a program rather than a browser
+BOTS = re.compile(r"bot|crawl|spider|slurp|preview|headless|lighthouse|monitor|uptime|pingdom|check|scan|"
+                  r"curl|wget|python|java|go-http|okhttp|axios|node", re.I)
+
+
+def person(event):
+    """Whether the waiting page's script asks for the start (?wake=1), from a browser that does not say it is a bot."""
+    agent = (event.get("headers") or {}).get("user-agent", "")
+    return "wake" in (event.get("queryStringParameters") or {}) and agent.startswith("Mozilla/") and not BOTS.search(agent)
+
+
+def wake(event):
+    """The instance's state, starting it first if it is stopped and a person asks (one stopping is started by a later
+    poll). Every call goes to the log: path, whether it asked, whether it started the instance, the browser's name."""
     found = ec2.describe_instances(Filters=[
         {"Name": "tag:Name", "Values": [NAME]},
         {"Name": "instance-state-name", "Values": ["pending", "running", "stopping", "stopped"]}])
     instance = found["Reservations"][0]["Instances"][0]
-    state = instance["State"]["Name"]
-    if state == "stopped":
+    state, started = instance["State"]["Name"], False
+    if state == "stopped" and person(event):
         ec2.start_instances(InstanceIds=[instance["InstanceId"]])
-        state = "pending"
+        state, started = "pending", True
+    print(json.dumps(dict(path=event.get("rawPath", "/"), asked="wake" in (event.get("queryStringParameters") or {}),
+                          started=started, agent=(event.get("headers") or {}).get("user-agent", "")[:200])))
     return state
 
 
 def handler(event, context):
     if FRONT and "x-swot-front" in (event.get("headers") or {}):  # through CloudFront: the instance did not answer
-        state = wake()
-        if event.get("rawPath", "/").startswith("/api/"):
+        path = event.get("rawPath", "/")
+        state = wake(event)
+        if path != "/":  # the API (the waiting page's polls among them), and anything else bots ask for
             return {"statusCode": 503, "headers": {"Content-Type": "application/json", "Cache-Control": "no-store"},
                     "body": json.dumps(dict(ready=False, state=state))}
         return {"statusCode": 200, "headers": {"Content-Type": "text/html", "Cache-Control": "no-store"},
@@ -91,11 +115,10 @@ def handler(event, context):
     url = f"https://{HOST}/"
     up = ready()
     if "status" in (event.get("queryStringParameters") or {}):
-        body = dict(ready=up, url=url, state="running" if up else wake())
+        body = dict(ready=up, url=url, state="running" if up else wake(event))
         return {"statusCode": 200, "headers": {"Content-Type": "application/json", "Cache-Control": "no-store"},
                 "body": json.dumps(body)}
     if up:
         return {"statusCode": 302, "headers": {"Location": url, "Cache-Control": "no-store"}}
-    wake()
     return {"statusCode": 200, "headers": {"Content-Type": "text/html", "Cache-Control": "no-store"},
             "body": PAGE.replace("FRONT_PAGE", "false")}

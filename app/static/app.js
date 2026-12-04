@@ -24,8 +24,19 @@ const isAnomaly = () => info.looks[state.variable].kind === "anomaly";
 // --- small helpers
 async function api(path, params = {}) {
   const r = await fetch(path + (path.includes("?") ? "&" : "?") + new URLSearchParams(params));
+  if (r.status === 503) asleep();
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   return r.json();
+}
+// the server went to sleep under this open page (nobody used it for a while): its address answers 503 with
+// ready: false (deploy/wake.py), which starts nothing by itself (bots). Loading the page again shows the waiting page,
+// which wakes it and comes back to this view (the address keeps it).
+async function asleep() {
+  if (asleep.asking) return;  // once for the many tiles that fail together
+  asleep.asking = true;
+  const r = await fetch("/api/info", { cache: "no-store" }).catch(() => null);
+  if (r?.status === 503 && (await r.json().catch(() => ({}))).ready === false) return location.reload();
+  asleep.asking = false;
 }
 // great-circle km between [lon, lat] points, and along a polyline (the server measures lines the same way)
 const km = ([x1, y1], [x2, y2]) => {
@@ -1824,6 +1835,7 @@ async function main() {
     setupDrawing();
     setupCoords();
     setupCompass();
+    map.on("error", (e) => e.error?.status === 503 && asleep());  // tiles (the server asleep)
     watchDetail();
     watchUnder();
     setupCmap();

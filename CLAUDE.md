@@ -147,8 +147,11 @@ be resumed here (`claude --resume`).
   (`server-log.txt`) go to S3 with the usage. Heavy requests: 300 a minute from one address (a meeting room is one).
 - `Dockerfile`: the server with the pixi environment `serve` (the server's dependencies, solved together
   with the default environment, so the image runs the versions we test).
-- `deploy/boot.sh` (runs on the EC2 instance at every boot: build, serve behind Caddy, stop after 10 idle
-  minutes) and `deploy/wake.py` (the Lambda link: starts the instance and shows a waiting page).
+- `deploy/boot.sh` (runs on the EC2 instance at every boot: build, serve behind Caddy, stop after 10 minutes without
+  a request in `deploy/in_use.txt`: the map's tiles, clicks, lines and events, not the page alone, `/api/info` or
+  scans) and `deploy/wake.py` (the Lambda link: shows a waiting page, whose script starts the instance after 3 s on
+  screen from a browser that does not say it is a bot; nothing else starts it, #132; every call is in its CloudWatch
+  log). A page left open while the server went to sleep reloads into the waiting page at its next request.
 - `scripts/screenshot.py` (scenarios: open, click, series, line (and line-250m), hovmoller, flat, dateline, phone, wide,
   zoom, compass, timeline, band), `scripts/bench_server.py`, `scripts/release_check.py` (before production: the main
   paths timed in a browser against a server, each against a limit, our layers apart from the basemap; exit 1 if one

@@ -57,7 +57,7 @@ send_code() {  # build context (Dockerfile at the root), the boot script, the li
   echo "$STAGE" > logs/stage
   # settings of the server to try (dev), e.g. SERVER_ENV="SWOT_LOADS=4 WEB_CONCURRENCY=2": one per line, for docker
   printf '%s\n' ${SERVER_ENV:-} > logs/server.env
-  tar -czf logs/app.tar.gz --exclude __pycache__ Dockerfile pyproject.toml pixi.lock app -C deploy boot.sh -C ../logs public_url stage server.env
+  tar -czf logs/app.tar.gz --exclude __pycache__ Dockerfile pyproject.toml pixi.lock app -C deploy boot.sh in_use.txt -C ../logs public_url stage server.env
   aws s3 cp logs/app.tar.gz s3://$BUCKET/$CODE
 }
 # what the instances may read: the S3 store, the app packages (both stages'), and the secrets under

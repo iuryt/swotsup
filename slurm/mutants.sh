@@ -1,6 +1,6 @@
 #!/bin/bash
-# Apply one bug at a time (tests/mutations.sh) and check that the tests catch it. Each runs in its own copy of app/
-# and tests/ on the node's disk, several at once, with this project's environment and swot_cloud as of its last
+# Apply one bug at a time (tests/mutations.sh) and check that the tests catch it. Each runs in its own copy of app/,
+# deploy/ and tests/ on the node's disk, several at once, with this project's environment and swot_cloud as of its last
 # commit: the repository is never edited (servers and other work on it can go on), and swot_cloud's own mutation runs
 # do not get in. Usage: sbatch slurm/mutants.sh [PATTERN]   (only the mutations whose label matches, a bash regex)
 #SBATCH -p batch -c 16 --mem 32G -t 60 -o logs/mutants-%j.out
@@ -9,7 +9,7 @@ PATTERN=${1:-} JOBS=${JOBS:-16} PYTHON=$PWD/.pixi/envs/default/bin/python
 BASE=$(mktemp -d "${TMPDIR:-/tmp}/mutants-XXXX")
 trap 'rm -rf "$BASE"' EXIT
 mkdir "$BASE/src"
-cp -r app tests pyproject.toml "$BASE/src/"
+cp -r app tests deploy pyproject.toml "$BASE/src/"
 git -C ../swot_cloud archive HEAD swot_cloud | tar -x -C "$BASE/src"  # swot_cloud as committed (before the .pth)
 export PYTHONDONTWRITEBYTECODE=1
 echo "swot_cloud from $(cd "$BASE/src" && PYTHONPATH=$PWD "$PYTHON" -c 'import swot_cloud; print(swot_cloud.__file__)')"
