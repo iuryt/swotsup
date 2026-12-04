@@ -149,3 +149,5 @@ mutate deploy/wake.py 's/ and agent.startswith("Mozilla\/") and not BOTS.search(
 mutate deploy/in_use.txt 's/ \[23\]\[0-9\]\[0-9\]$//' "requests that failed (scans) keep the server up"
 mutate deploy/in_use.txt 's/^"(GET|POST) \/api\/(.*$/"(GET|POST) \//' "any request keeps the server up"
 mutate deploy/boot.sh 's/  \[ \\$(( \\$(date +%s) - \\$(date -d \\"\\$started\\" +%s) )) -gt/  [ \\$(cut -d. -f1 \/proc\/uptime) -gt/' "the idle time counted from the boot: a new container stopped within minutes"
+mutate deploy/in_use.txt 's/|alive|/|/' "someone reading a chart does not keep the server up"
+mutate app/server.py 's/@app.post("\/api\/alive")/@app.post("\/api\/still-here")/' "the page's sign of use answered 404"

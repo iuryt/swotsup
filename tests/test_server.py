@@ -1204,3 +1204,8 @@ def test_region_code_opens_the_server_s_store(client, monkeypatch):
     monkeypatch.setattr(swot_view, "STORE", "s3://elsewhere/not-this-one")
     code = client.get("/api/load", params=PASS_7).json()["code"]
     assert "elsewhere" not in code and swot_view.repository(server.STORE)[2] in code
+
+
+def test_the_page_can_say_someone_is_there(client):
+    """The page's sign of use (deploy/in_use.txt counts it): /api/alive answers, or the page's posts would be 404s."""
+    assert client.post("/api/alive").status_code == 204
