@@ -147,7 +147,7 @@ be resumed here (`claude --resume`).
   (`server-log.txt`) go to S3 with the usage. Heavy requests: 300 a minute from one address (a meeting room is one).
 - `Dockerfile`: the server with the pixi environment `serve` (the server's dependencies, solved together
   with the default environment, so the image runs the versions we test).
-- `deploy/boot.sh` (runs on the EC2 instance at every boot: build, serve behind Caddy, stop after 10 minutes without
+- `deploy/boot.sh` (runs on the EC2 instance at every boot: build, serve behind Caddy, stop after 5 minutes without
   a request in `deploy/in_use.txt`: the map's tiles, clicks, lines and events, not the page alone, `/api/info` or
   scans) and `deploy/wake.py` (the Lambda link: shows a waiting page, whose script starts the instance after 3 s on
   screen from a browser that does not say it is a bot; nothing else starts it, #132; every call is in its CloudWatch
