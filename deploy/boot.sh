@@ -85,10 +85,13 @@ sync="docker logs --tail 3000 swot 2>&1 | grep -v -E 'HTTP/1\.[01]\" [0-9]{3}' |
 systemctl stop swot-telemetry.timer 2>/dev/null
 systemd-run --unit swot-telemetry --on-calendar="$([ "$stage" = dev ] && echo '*:*:00' || echo '*:0/10')" bash -c "$sync"
 # every request shows up in the server's access log; none in the last IDLE minutes that someone using the map makes
-# (in_use.txt: tiles, clicks, lines, events; not the page alone, /api/info, errors or what scanners ask, #132), and up
-# for as long: stop
+# (in_use.txt: tiles, clicks, lines, events; not the page alone, /api/info, errors or what scanners ask, #132), and
+# this container up for as long: stop. The container, not the machine: at boot the previous one comes back (restart
+# always) and serves the visitor who woke it while this script builds the new one, which then replaces it with an
+# empty log; counting from the boot stopped the machine ~3 min into their visit.
 systemctl stop swot-idle 2>/dev/null
 systemd-run --unit swot-idle bash -c "while sleep 60; do
-  [ \$(cut -d. -f1 /proc/uptime) -gt $((IDLE * 60)) ] || continue
+  started=\$(docker inspect -f '{{.State.StartedAt}}' swot) || continue
+  [ \$(( \$(date +%s) - \$(date -d \"\$started\" +%s) )) -gt $((IDLE * 60)) ] || continue
   docker logs --since ${IDLE}m swot 2>&1 | grep -q -E -f /opt/app/in_use.txt || { $sync; shutdown -h now; }
 done"
