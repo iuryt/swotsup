@@ -81,3 +81,31 @@ def test_the_server_sleeps_unless_someone_uses_the_map():
     assert not in_use(LOG)  # the page alone, /api/info (pollers), scans and errors
     for line in USE:
         assert in_use(LOG + line + "\n"), line
+
+
+def idle_rule(tmp_path, started_minutes_ago, log):
+    """boot.sh's idle loop, as systemd runs it, for one turn with fake docker, sleep and shutdown: whether it stopped
+    the machine. The machine itself has been up for hours (the container's age is what counts)."""
+    text = (DEPLOY / "boot.sh").read_text()
+    block = re.search(r'systemd-run --unit swot-idle bash -c "(.*?\ndone)"', text, re.S).group(1)
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (tmp_path / "log").write_text(log)
+    fakes = {"docker": f'[ "$1" = inspect ] && date -u -d "-{started_minutes_ago} min" +%Y-%m-%dT%H:%M:%S.123456789Z'
+                       f' || cat {tmp_path}/log',
+             "sleep": f'[ -e {tmp_path}/slept ] && exit 1; touch {tmp_path}/slept',  # one turn
+             "shutdown": f"touch {tmp_path}/down"}
+    for name, body in fakes.items():
+        (bin_ / name).write_text(f"#!/bin/bash\n{body}\n")
+        (bin_ / name).chmod(0o755)
+    loop = subprocess.run(["bash", "-c", 'IDLE=5 sync=:; eval "body=\\"$BLOCK\\""; echo "$body"'],
+                          env={"BLOCK": block, "PATH": "/usr/bin:/bin"}, capture_output=True, text=True, check=True).stdout
+    loop = loop.replace("/opt/app/in_use.txt", str(DEPLOY / "in_use.txt"))
+    subprocess.run(["bash", "-c", loop], env={"PATH": f"{bin_}:/usr/bin:/bin"}, timeout=30)
+    return (tmp_path / "down").exists()
+
+
+@pytest.mark.parametrize("minutes, log, stops", [(3, LOG, False),  # a new container (the boot's) is given its time
+                                                  (8, LOG, True), (8, LOG + USE[0] + "\n", False)])
+def test_the_idle_rule_counts_from_the_container_start(tmp_path, minutes, log, stops):
+    assert idle_rule(tmp_path, minutes, log) is stops
