@@ -43,7 +43,7 @@ async function asleep() {
 // without a sign of use (deploy/boot.sh, #141). Bots and forgotten tabs send nothing. Someone back after a minute or
 // more tells it at once: if it went to sleep meanwhile, the page goes to the waiting page now, not at the next minute.
 let lastInput = Date.now();
-const alive = () => fetch("/api/alive", { method: "POST", keepalive: true }).then((r) => r.status === 503 && asleep()).catch(() => {});
+const alive = () => fetch("/api/alive", { cache: "no-store" }).then((r) => r.status === 503 && asleep()).catch(() => {});
 for (const type of ["pointermove", "pointerdown", "wheel", "keydown", "touchstart"])
   addEventListener(type, () => { const back = Date.now() - lastInput > 60e3; lastInput = Date.now(); if (back) alive(); },
                    { passive: true, capture: true });

@@ -152,7 +152,7 @@ be resumed here (`claude --resume`).
   scans) and `deploy/wake.py` (the Lambda link: shows a waiting page, whose script starts the instance after 3 s on
   screen from a browser that does not say it is a bot; nothing else starts it, #132; every call is in its CloudWatch
   log). A page left open while the server went to sleep reloads into the waiting page at its next request. While
-  someone is at the page (input in the last 4 min, tab visible) it posts `/api/alive` every minute, which counts as
+  someone is at the page (input in the last 4 min, tab visible) it asks for `/api/alive` every minute (a GET: CloudFront takes POST only on `/api/event`, with no waiting page behind), which counts as
   use: reading a chart sends nothing else (#141).
 - `scripts/screenshot.py` (scenarios: open, click, series, line (and line-250m), hovmoller, flat, dateline, phone, wide,
   zoom, compass, timeline, band), `scripts/bench_server.py`, `scripts/release_check.py` (before production: the main

@@ -1166,9 +1166,9 @@ async def debug_log(request: Request):
     return Response(status_code=204)
 
 
-@app.post("/api/alive")
+@app.get("/api/alive")
 def alive():
-    """Someone is at the page (it posts this once a minute while they use it): the access log's sign of use, which
+    """Someone is at the page (it asks for this once a minute while they use it): the access log's sign of use, which
     keeps the instance up (deploy/in_use.txt); nothing is kept."""
     return Response(status_code=204)
 

@@ -68,7 +68,7 @@ INFO:     172.17.0.1:0 - "GET /api/load?west=-80 HTTP/1.1" 422 Unprocessable Ent
 USE = ['INFO:     172.17.0.1:0 - "GET /api/tile/3/2/1.png?west=-80&variable=ssha HTTP/1.1" 200 OK',
        'INFO:     172.17.0.1:0 - "POST /api/event HTTP/1.1" 204 No Content',
        'INFO:     172.17.0.1:0 - "GET /api/value?lon=1&lat=2 HTTP/1.1" 200 OK',
-       'INFO:     172.17.0.1:0 - "POST /api/alive HTTP/1.1" 204 No Content']  # someone reading a chart (#141)
+       'INFO:     172.17.0.1:0 - "GET /api/alive HTTP/1.1" 204 No Content']  # someone reading a chart (#141)
 
 
 def in_use(log):
