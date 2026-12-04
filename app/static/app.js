@@ -38,6 +38,16 @@ async function asleep() {
   if (r?.status === 503 && (await r.json().catch(() => ({}))).ready === false) return location.reload();
   asleep.asking = false;
 }
+// someone at the page (pointer, wheel, key or touch in the last 4 min, the tab visible) tells the server once a minute:
+// reading a chart, or panning over tiles CloudFront already has, sends it nothing else, and it stops after 5 minutes
+// without a sign of use (deploy/boot.sh, #141). Bots and forgotten tabs send nothing. Someone back after a minute or
+// more tells it at once: if it went to sleep meanwhile, the page goes to the waiting page now, not at the next minute.
+let lastInput = Date.now();
+const alive = () => fetch("/api/alive", { method: "POST", keepalive: true }).then((r) => r.status === 503 && asleep()).catch(() => {});
+for (const type of ["pointermove", "pointerdown", "wheel", "keydown", "touchstart"])
+  addEventListener(type, () => { const back = Date.now() - lastInput > 60e3; lastInput = Date.now(); if (back) alive(); },
+                   { passive: true, capture: true });
+setInterval(() => document.visibilityState === "visible" && Date.now() - lastInput <= 4 * 60e3 && alive(), 60e3);
 // great-circle km between [lon, lat] points, and along a polyline (the server measures lines the same way)
 const km = ([x1, y1], [x2, y2]) => {
   const r = Math.PI / 180, h = Math.sin((y2 - y1) * r / 2) ** 2 + Math.cos(y1 * r) * Math.cos(y2 * r) * Math.sin((x2 - x1) * r / 2) ** 2;

@@ -151,7 +151,9 @@ be resumed here (`claude --resume`).
   a request in `deploy/in_use.txt`: the map's tiles, clicks, lines and events, not the page alone, `/api/info` or
   scans) and `deploy/wake.py` (the Lambda link: shows a waiting page, whose script starts the instance after 3 s on
   screen from a browser that does not say it is a bot; nothing else starts it, #132; every call is in its CloudWatch
-  log). A page left open while the server went to sleep reloads into the waiting page at its next request.
+  log). A page left open while the server went to sleep reloads into the waiting page at its next request. While
+  someone is at the page (input in the last 4 min, tab visible) it posts `/api/alive` every minute, which counts as
+  use: reading a chart sends nothing else (#141).
 - `scripts/screenshot.py` (scenarios: open, click, series, line (and line-250m), hovmoller, flat, dateline, phone, wide,
   zoom, compass, timeline, band), `scripts/bench_server.py`, `scripts/release_check.py` (before production: the main
   paths timed in a browser against a server, each against a limit, our layers apart from the basemap; exit 1 if one
