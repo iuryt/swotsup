@@ -1,0 +1,1 @@
+"(GET|POST) /api/(tile|detail|basemap|load|value|series|transect|hovmoller|limits|timeline|progress|event|code|netcdf)([/.?][^"]*)? HTTP/1\.[01]" [23][0-9][0-9]

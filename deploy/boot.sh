@@ -2,7 +2,7 @@
 # Runs on the EC2 instance at every boot, from the package slurm/ec2.sh sends (unpacked in /opt/app): build the
 # image, serve it behind Caddy (HTTPS at <ip>.sslip.io), and stop the machine when nobody used it for IDLE minutes.
 # A stopped instance costs only its disk and address; deploy/wake.py starts it again on the next visit.
-IDLE=10
+IDLE=5
 # the disk may have grown (slurm/ec2.sh update): its partition and file system to its size (nothing to do otherwise)
 growpart /dev/nvme0n1 1 >/dev/null 2>&1; xfs_growfs / >/dev/null 2>&1
 cd /opt/app
@@ -84,9 +84,11 @@ df -h / | tail -1
 sync="docker logs --tail 3000 swot 2>&1 | grep -v -E 'HTTP/1\.[01]\" [0-9]{3}' | tail -500 > /opt/telemetry/server-log.txt; aws s3 sync --only-show-errors /opt/telemetry $telemetry"
 systemctl stop swot-telemetry.timer 2>/dev/null
 systemd-run --unit swot-telemetry --on-calendar="$([ "$stage" = dev ] && echo '*:*:00' || echo '*:0/10')" bash -c "$sync"
-# every request shows up in the server's access log; none in the last IDLE minutes (and up for as long): stop
+# every request shows up in the server's access log; none in the last IDLE minutes that someone using the map makes
+# (in_use.txt: tiles, clicks, lines, events; not the page alone, /api/info, errors or what scanners ask, #132), and up
+# for as long: stop
 systemctl stop swot-idle 2>/dev/null
 systemd-run --unit swot-idle bash -c "while sleep 60; do
   [ \$(cut -d. -f1 /proc/uptime) -gt $((IDLE * 60)) ] || continue
-  docker logs --since ${IDLE}m swot 2>&1 | grep -q '\"GET ' || { $sync; shutdown -h now; }
+  docker logs --since ${IDLE}m swot 2>&1 | grep -q -E -f /opt/app/in_use.txt || { $sync; shutdown -h now; }
 done"

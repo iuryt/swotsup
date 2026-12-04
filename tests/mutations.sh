@@ -144,3 +144,7 @@ mutate app/server.py 's/        local = REMOTE_POOL.submit(here, \*\*args)/     
 mutate app/server.py 's/    return offloaded(hovmoller_here, dict(points=points, variable=variable, step=step))/    return hovmoller_here(points, variable, step)/' "the Hovmöller never asked of the Lambda function"
 mutate app/server.py 's/OPENING_DAYS = int(os.environ.get("SWOT_OPENING_DAYS", 11))/OPENING_DAYS = int(os.environ.get("SWOT_OPENING_DAYS", 21))/' "the site opening on 21 days"
 mutate app/server.py 's/                                       target=STORE, dtu=VARIABLES\[variable\].dtu, cal=VARIABLES\[variable\].calibrated,/                                       dtu=VARIABLES[variable].dtu, cal=VARIABLES[variable].calibrated,/' "the region code opening swot_view's default store, not the server's"
+mutate deploy/wake.py 's/    if state == "stopped" and person(event):/    if state == "stopped":/' "any request through the domain starts the server (bots)"
+mutate deploy/wake.py 's/ and agent.startswith("Mozilla\/") and not BOTS.search(agent)//' "crawlers that run the waiting page's script start the server"
+mutate deploy/in_use.txt 's/ \[23\]\[0-9\]\[0-9\]$//' "requests that failed (scans) keep the server up"
+mutate deploy/in_use.txt 's/^"(GET|POST) \/api\/(.*$/"(GET|POST) \//' "any request keeps the server up"
